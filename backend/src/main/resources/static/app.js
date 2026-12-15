@@ -245,6 +245,41 @@ $("k-form").onsubmit = async (e) => {
   } finally { button.disabled = false; }
 };
 
+$("k-import-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const file = $("k-csv").files[0];
+  if (!file) return;
+  const button = $("k-import-button");
+  const output = $("k-import-results");
+  button.disabled = true;
+  output.innerHTML = '<p class="msg">Procesando registros secuencialmente y generando embeddings con Gemini. No cierres esta página.</p>';
+  try {
+    const form = new FormData();
+    form.append("archivo", file);
+    const response = await fetch(API_BASE_URL + "/conocimientos/importar", {
+      method: "POST",
+      headers: token ? { Authorization: "Bearer " + token } : {},
+      body: form
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || result.message || "No fue posible importar el CSV.");
+    const details = (result.resultados || []).map((item) => `
+      <div class="item">
+        <div class="head"><strong>Fila ${item.fila}: ${esc(item.titulo || "(sin título)")}</strong><span class="${item.estado === "importado" ? "import-ok" : "import-error"}">${item.estado === "importado" ? "Importado" : "Error"}</span></div>
+        ${item.estado === "error" ? `<small>${esc(item.mensaje)}</small>` : `<small>Concepto #${item.id}</small>`}
+      </div>`).join("");
+    output.innerHTML = `
+      <p class="msg">Importación terminada: ${result.exitosos} exitosos y ${result.fallidos} fallidos de ${result.total} registros.</p>
+      ${details}`;
+    $("k-csv").value = "";
+    await loadKnowledge();
+  } catch (error) {
+    output.innerHTML = `<p class="msg err">${esc(error.message)}</p>`;
+  } finally {
+    button.disabled = false;
+  }
+};
+
 $("k-search-form").onsubmit = async (e) => {
   e.preventDefault();
   const query = $("k-query").value.trim();
