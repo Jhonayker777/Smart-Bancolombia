@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bancolombia Smart AI</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="auth" class="auth">
+    <form id="auth-form" class="auth-box">
+      <h2>Bancolombia Smart AI</h2>
+      <p>Prototipo académico independiente. No es un producto oficial de Bancolombia. Nunca ingreses claves bancarias ni códigos OTP.</p>
+      <input id="a-email" type="email" placeholder="Correo" autocomplete="email" />
+      <input id="a-pass" type="password" placeholder="Contraseña (mínimo 8 caracteres)" autocomplete="current-password" />
+      <div class="row2"><button type="submit">Ingresar</button><button type="button" id="a-reg" class="ghost">Crear cuenta</button></div>
+      <button type="button" id="a-demo" class="ghost">Probar con datos de demostración (ficticios)</button>
+      <p id="a-msg" class="msg" role="status"></p>
+    </form>
+  </div>
+
+  <div id="app" class="hidden">
+    <header class="top">
+      <div>
+        <h1>Bancolombia Smart AI</h1>
+        <p class="sub">Prototipo académico independiente. No es un producto oficial de Bancolombia ni usa cuentas reales.</p>
+      </div>
+      <div class="api">
+        <span id="connection-status" class="status off">IA no disponible</span>
+        <button type="button" id="logout" class="ghost">Cerrar sesión</button>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="resumen">Resumen</button>
+      <button class="tab" data-tab="movs">Movimientos</button>
+      <button class="tab" data-tab="presup">Presupuestos</button>
+      <button class="tab" data-tab="metas">Metas de ahorro</button>
+      <button class="tab" data-tab="ia">Asistente IA</button>
+      <button class="tab" data-tab="conocimientos">Biblioteca vectorial</button>
+      <label class="period">Periodo <input type="month" id="month" /></label>
+    </nav>
+
+    <main>
+      <section id="tab-resumen" class="panel active">
+        <div class="cards">
+          <div class="card"><span>Ingresos</span><strong id="c-inc">$0</strong></div>
+          <div class="card"><span>Gastos</span><strong id="c-exp">$0</strong></div>
+          <div class="card key"><span>Diferencia del periodo</span><strong id="c-dif">$0</strong></div>
+        </div>
+        <h2>Gastos por categoría</h2>
+        <div id="chart" class="chart"></div>
+        <h2>Alertas informativas</h2>
+        <ul id="alerts" class="alerts"></ul>
+        <button type="button" id="export" class="ghost">Exportar resumen (CSV)</button>
+      </section>
+
+      <section id="tab-movs" class="panel">
+        <form id="mov-form" class="form">
+          <select id="m-type"><option value="gasto">Gasto</option><option value="ingreso">Ingreso</option></select>
+          <input id="m-val" type="number" min="1" step="1" placeholder="Valor en COP" />
+          <input id="m-date" type="date" />
+          <input id="m-desc" type="text" placeholder="Descripción o fuente" maxlength="80" />
+          <select id="m-cat"></select>
+          <select id="m-pay"><option value="">Medio de pago (opcional)</option><option>Efectivo</option><option>Débito</option><option>Crédito</option><option>Transferencia</option></select>
+          <button type="submit">Registrar</button>
+        </form>
+        <p id="msg" class="msg" role="status"></p>
+        <div class="filters">
+          <select id="f-cat"></select>
+          <select id="f-type"><option value="">Ingresos y gastos</option><option value="ingreso">Solo ingresos</option><option value="gasto">Solo gastos</option></select>
+          <button type="button" id="ai-classify" class="ghost">Reclasificar "Otros" con IA</button>
+        </div>
+        <form id="s-form" class="filters">
+          <input id="s-q" type="text" placeholder="Buscar movimientos por similitud (ej: mercado)" maxlength="100" />
+          <button type="submit" class="ghost">Buscar similares</button>
+        </form>
+        <div id="s-res" class="list"></div>
+        <div id="list" class="list"></div>
+      </section>
+
+      <section id="tab-presup" class="panel">
+        <form id="b-form" class="form">
+          <select id="b-cat"></select>
+          <input id="b-amt" type="number" min="1" placeholder="Monto mensual en COP" />
+          <input id="b-th" type="number" min="1" max="100" value="80" title="Umbral de alerta (%)" />
+          <button type="submit">Guardar presupuesto</button>
+        </form>
+        <div id="budgets" class="list"></div>
+      </section>
+
+      <section id="tab-metas" class="panel">
+        <form id="g-form" class="form">
+          <input id="g-name" type="text" placeholder="Nombre de la meta" maxlength="60" />
+          <input id="g-target" type="number" min="1" placeholder="Monto objetivo en COP" />
+          <input id="g-date" type="date" />
+          <button type="submit">Crear meta</button>
+        </form>
+        <div id="goals" class="list"></div>
+      </section>
+
+      <section id="tab-ia" class="panel">
+        <div class="quick">
+          <button type="button" class="ghost" data-q="Identifica patrones y variaciones relevantes en mis gastos de este periodo.">Patrones de gasto</button>
+          <button type="button" class="ghost" data-q="Dame recomendaciones educativas para mejorar mi presupuesto, explicando en qué datos se basan.">Recomendaciones</button>
+          <button type="button" class="ghost" data-q="Explica en lenguaje sencillo mis alertas actuales y cómo voy con mis metas de ahorro.">Explicar alertas y metas</button>
+        </div>
+        <div id="chat-history" class="chat">
+          <div class="message system">Pregunta sobre tus finanzas. El asistente solo usa los datos de tu cuenta y sus respuestas son orientativas.</div>
+        </div>
+        <form id="chat-form" class="chat-form">
+          <textarea id="prompt-input" rows="2" placeholder="Escribe tu pregunta... (Enter para enviar)" disabled></textarea>
+          <button type="submit" id="send-btn" disabled>Enviar</button>
+        </form>
+      </section>
+
+      <section id="tab-conocimientos" class="panel">
+        <div class="knowledge-intro">
+          <h2>Biblioteca vectorial global</h2>
+          <p class="msg">Los conceptos que agregues se comparten con todos los usuarios autenticados. En este prototipo, cualquier usuario con sesión puede agregar o eliminar conceptos. No almacenes información personal, bancaria ni confidencial.</p>
+        </div>
+        <div class="cards knowledge-stats">
+          <div class="card"><span>Conceptos almacenados</span><strong id="k-total">0</strong></div>
+          <div class="card"><span>Vectores válidos</span><strong id="k-valid">0</strong></div>
+          <div class="card"><span>Dimensiones</span><strong id="k-dimensions">768</strong></div>
+        </div>
+        <h2>1. Agregar conocimiento</h2>
+        <form id="k-form" class="knowledge-form">
+          <input id="k-title" type="text" maxlength="160" placeholder="Título del concepto (ej. Ahorro mensual)" required />
+          <textarea id="k-content" rows="5" maxlength="12000" placeholder="Escribe el contenido que quieres vectorizar..." required></textarea>
+          <div class="knowledge-actions"><small>Modelo: gemini-embedding-001 · 768 dimensiones</small><button type="submit" id="k-save">Vectorizar y guardar</button></div>
+        </form>
+        <p id="k-msg" class="msg" role="status"></p>
+
+        <h2>2. Buscar por significado</h2>
+        <form id="k-search-form" class="form">
+          <input id="k-query" type="text" maxlength="4000" placeholder="Ej. ¿Cómo puedo separar dinero para ahorrar?" required />
+          <select id="k-limit"><option value="5">5 resultados</option><option value="10">10 resultados</option><option value="20">20 resultados</option></select>
+          <button type="submit" class="ghost">Buscar similares</button>
+        </form>
+        <div id="k-results" class="list"></div>
+
+        <div class="knowledge-list-heading"><h2>3. Conceptos guardados</h2><button type="button" id="k-refresh" class="ghost">Actualizar</button></div>
+        <div id="k-list" class="list"></div>
+      </section>
+    </main>
+
+    <footer>
+      <button type="button" id="wipe" class="ghost danger">Eliminar todos mis datos</button>
+      <p>Las recomendaciones son orientativas y no sustituyen asesoría profesional.</p>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
