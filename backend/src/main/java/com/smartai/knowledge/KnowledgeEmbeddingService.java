@@ -39,8 +39,24 @@ public class KnowledgeEmbeddingService {
     }
 
     public Map<String, Object> save(String title, String content) {
-        String vector = embed(content, "RETRIEVAL_DOCUMENT");
         String hash = sha256(content);
+        List<Map<String, Object>> existing = db.queryForList(
+            "SELECT id FROM knowledge_embeddings WHERE contenido_hash = ?", hash);
+        if (!existing.isEmpty()) {
+            Long existingId = ((Number) existing.get(0).get("id")).longValue();
+            db.update("""
+                UPDATE knowledge_embeddings
+                SET titulo = ?, contenido = ?, actualizado = CURRENT_TIMESTAMP
+                WHERE id = ?
+                """, title, content, existingId);
+            return db.queryForMap("""
+                SELECT id, titulo, contenido, modelo, vector_dims(embedding) AS dimensiones,
+                       creado, actualizado
+                FROM knowledge_embeddings WHERE id = ?
+                """, existingId);
+        }
+
+        String vector = embed(content, "RETRIEVAL_DOCUMENT");
         Long id = db.queryForObject("""
             INSERT INTO knowledge_embeddings(titulo, contenido, contenido_hash, modelo, embedding)
             VALUES (?, ?, ?, ?, ?::vector)
@@ -88,7 +104,11 @@ public class KnowledgeEmbeddingService {
 
         List<Map<String, Object>> results = new ArrayList<>();
         int success = 0;
+        int duplicates = 0;
         int failure = 0;
+        boolean pausedByQuota = false;
+        int nextRow = data.size() + 2;
+
         for (int i = 0; i < data.size(); i++) {
             List<String> row = data.get(i);
             int rowNumber = i + 2;
@@ -101,11 +121,29 @@ public class KnowledgeEmbeddingService {
                 if (content.isBlank() || content.length() > 12000) {
                     throw new IllegalArgumentException("El contenido es obligatorio y admite máximo 12.000 caracteres.");
                 }
+
+                String hash = sha256(content);
+                boolean duplicate = !db.queryForList(
+                    "SELECT id FROM knowledge_embeddings WHERE contenido_hash = ?", hash).isEmpty();
                 Map<String, Object> saved = save(title, content);
-                results.add(Map.of("fila", rowNumber, "titulo", title,
-                    "estado", "importado", "id", saved.get("id")));
-                success++;
+                if (duplicate) {
+                    results.add(Map.of("fila", rowNumber, "titulo", title,
+                        "estado", "duplicado", "id", saved.get("id")));
+                    duplicates++;
+                } else {
+                    results.add(Map.of("fila", rowNumber, "titulo", title,
+                        "estado", "importado", "id", saved.get("id")));
+                    success++;
+                }
             } catch (Exception ex) {
+                if (isQuotaExceeded(ex)) {
+                    pausedByQuota = true;
+                    nextRow = rowNumber;
+                    results.add(Map.of("fila", rowNumber, "titulo", title,
+                        "estado", "pendiente", "mensaje",
+                        "Se alcanzó el límite temporal de Gemini. Reanuda la importación desde esta fila."));
+                    break;
+                }
                 results.add(Map.of("fila", rowNumber, "titulo", title,
                     "estado", "error", "mensaje", safeMessage(ex)));
                 failure++;
@@ -115,7 +153,11 @@ public class KnowledgeEmbeddingService {
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("total", data.size());
         response.put("exitosos", success);
+        response.put("duplicados", duplicates);
         response.put("fallidos", failure);
+        response.put("pendientes", data.size() - success - duplicates - failure);
+        response.put("pausadoPorCuota", pausedByQuota);
+        response.put("siguienteFila", nextRow);
         response.put("resultados", results);
         return response;
     }
@@ -162,10 +204,29 @@ public class KnowledgeEmbeddingService {
         return rows;
     }
 
+    private boolean isQuotaExceeded(Throwable error) {
+        for (Throwable current = error; current != null; current = current.getCause()) {
+            String message = current.getMessage();
+            if (message != null) {
+                String normalized = message.toUpperCase(Locale.ROOT);
+                if (normalized.contains("HTTP 429")
+                    || normalized.contains("RESOURCE_EXHAUSTED")
+                    || normalized.contains("QUOTA EXCEEDED")) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private String safeMessage(Exception ex) {
-        String message = ex.getMessage();
-        if (message == null || message.isBlank()) return "No fue posible procesar este registro.";
-        return message.length() > 300 ? message.substring(0, 300) : message;
+        if (isQuotaExceeded(ex)) {
+            return "Se alcanzó el límite temporal de Gemini. La importación puede reanudarse.";
+        }
+        if (ex instanceof IllegalArgumentException) {
+            return ex.getMessage();
+        }
+        return "No fue posible procesar este registro. Verifica los datos e inténtalo nuevamente.";
     }
 
     public List<Map<String, Object>> search(String query, int limit) {
@@ -244,7 +305,7 @@ public class KnowledgeEmbeddingService {
                 .map(JsonNode::asText).collect(Collectors.joining(",")) + "]";
         } catch (RestClientResponseException ex) {
             throw new IllegalStateException("Gemini no pudo generar el embedding (HTTP "
-                + ex.getStatusCode().value() + "): " + ex.getResponseBodyAsString());
+                + ex.getStatusCode().value() + ").");
         } catch (IllegalStateException ex) {
             throw ex;
         } catch (Exception ex) {
