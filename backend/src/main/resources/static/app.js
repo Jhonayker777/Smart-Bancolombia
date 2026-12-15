@@ -174,10 +174,62 @@ $("s-form").onsubmit = async (e) => {
 };
 
 // ---------- Asistente IA ----------
+// Renderizador Markdown limitado y seguro: primero escapa HTML y luego aplica formato básico.
+function renderChatMarkdown(value) {
+  const source = String(value ?? "").replace(/\r\n?/g, "\n");
+  const safe = (s) => esc(s);
+  const inline = (s) => safe(s)
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>")
+    .replace(/`([^`\n]+)`/g, "<code>$1</code>");
+  const lines = source.split("\n");
+  const out = [];
+  let paragraph = [], listType = null;
+
+  const closeList = () => {
+    if (listType) { out.push(listType === "ol" ? "</ol>" : "</ul>"); listType = null; }
+  };
+  const flushParagraph = () => {
+    if (paragraph.length) {
+      out.push("<p>" + paragraph.map(inline).join("<br>") + "</p>");
+      paragraph = [];
+    }
+  };
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) { flushParagraph(); closeList(); continue; }
+    const heading = trimmed.match(/^(#{1,3})\s+(.+)$/);
+    const numbered = trimmed.match(/^\d+[.)]\s+(.+)$/);
+    const bullet = trimmed.match(/^[-•]\s+(.+)$/);
+    if (heading) {
+      flushParagraph(); closeList();
+      const level = Math.min(heading[1].length + 2, 4);
+      out.push(`<h${level}>${inline(heading[2])}</h${level}>`);
+    } else if (numbered || bullet) {
+      flushParagraph();
+      const wanted = numbered ? "ol" : "ul";
+      if (listType !== wanted) { closeList(); out.push(wanted === "ol" ? "<ol>" : "<ul>"); listType = wanted; }
+      out.push("<li>" + inline((numbered || bullet)[1]) + "</li>");
+    } else {
+      closeList();
+      paragraph.push(trimmed);
+    }
+  }
+  flushParagraph(); closeList();
+  return out.join("");
+}
+
 function appendMessage(role, text) {
   const div = document.createElement("div");
-  div.className = `message ${role}`; div.textContent = text;
-  $("chat-history").appendChild(div); $("chat-history").scrollTop = $("chat-history").scrollHeight;
+  div.className = `message ${role}`;
+  if (role === "model") {
+    div.innerHTML = renderChatMarkdown(text);
+  } else {
+    div.textContent = text;
+  }
+  $("chat-history").appendChild(div);
+  $("chat-history").scrollTop = $("chat-history").scrollHeight;
   return div;
 }
 async function send(q) {

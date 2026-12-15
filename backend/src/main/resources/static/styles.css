@@ -56,10 +56,17 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .item .act{display:flex;gap:.4rem;margin-top:.5rem}
 .item .act input{width:160px}
 .chat{height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:.7rem;padding:.8rem;background:var(--bg);border-radius:8px;margin-bottom:.7rem}
-.message{max-width:85%;padding:.65rem .9rem;border-radius:10px;line-height:1.5;font-size:.92rem;white-space:pre-wrap;word-wrap:break-word}
-.message.user{align-self:flex-end;background:var(--ink);color:#fff}
-.message.model{align-self:flex-start;background:var(--surface);border:1px solid var(--line)}
-.message.system{align-self:center;color:var(--muted);font-size:.82rem;text-align:center}
+.message{max-width:92%;padding:.85rem 1rem;border-radius:14px;line-height:1.65;font-size:.94rem;white-space:normal;overflow-wrap:anywhere;box-shadow:0 1px 2px rgba(20,33,43,.05)}
+.message.user{align-self:flex-end;background:var(--ink);color:#fff;border-bottom-right-radius:5px;white-space:pre-wrap}
+.message.model{align-self:flex-start;background:var(--surface);border:1px solid var(--line);border-bottom-left-radius:5px}
+.message.model p{margin:.35rem 0 .7rem}
+.message.model p:last-child{margin-bottom:0}
+.message.model h3,.message.model h4{font-size:1rem;line-height:1.35;margin:.8rem 0 .35rem;color:var(--ink)}
+.message.model strong{font-weight:700;color:inherit}
+.message.model ul,.message.model ol{padding-left:1.35rem;margin:.35rem 0 .75rem}
+.message.model li{padding-left:.15rem;margin:.25rem 0}
+.message.model code{font-size:.88em;background:#eef2f5;padding:.1rem .3rem;border-radius:4px}
+.message.system{align-self:center;color:var(--muted);font-size:.78rem;text-align:center;max-width:100%;padding:.2rem .4rem;box-shadow:none}
 .message.error{align-self:center;background:#fde8e6;color:var(--bad);font-size:.85rem}
 .chat-form{display:flex;gap:.6rem}
 .chat-form textarea{flex:1;resize:none}
