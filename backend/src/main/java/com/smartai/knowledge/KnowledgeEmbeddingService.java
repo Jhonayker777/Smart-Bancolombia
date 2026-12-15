@@ -176,9 +176,10 @@ public class KnowledgeEmbeddingService {
                        ROUND((1 - (embedding <=> ?::vector)) * 100)::int
                    )) AS similitud_pct
             FROM knowledge_embeddings
+            WHERE (1 - (embedding <=> ?::vector)) >= 0.35
             ORDER BY embedding <=> ?::vector
             LIMIT ?
-            """, vector, vector, limit);
+            """, vector, vector, vector, limit);
     }
 
     public List<Map<String, Object>> list(int limit) {
