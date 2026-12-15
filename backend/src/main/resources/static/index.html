@@ -132,7 +132,15 @@
         </form>
         <p id="k-msg" class="msg" role="status"></p>
 
-        <h2>2. Buscar por significado</h2>
+        <h2>2. Importar conocimiento desde CSV</h2>
+        <p class="msg">Carga un archivo CSV UTF-8 con las columnas <strong>titulo</strong> y <strong>contenido</strong>. Máximo 100 registros y 2 MB por archivo. Cada registro genera su embedding con Gemini.</p>
+        <form id="k-import-form" class="knowledge-actions">
+          <input id="k-csv" type="file" accept=".csv,text/csv" required />
+          <button type="submit" id="k-import-button">Importar CSV</button>
+        </form>
+        <div id="k-import-results" class="list" aria-live="polite"></div>
+
+        <h2>3. Buscar por significado</h2>
         <form id="k-search-form" class="form">
           <input id="k-query" type="text" maxlength="4000" placeholder="Ej. ¿Cómo puedo separar dinero para ahorrar?" required />
           <select id="k-limit"><option value="5">5 resultados</option><option value="10">10 resultados</option><option value="20">20 resultados</option></select>
@@ -140,7 +148,7 @@
         </form>
         <div id="k-results" class="list"></div>
 
-        <div class="knowledge-list-heading"><h2>3. Conceptos guardados</h2><button type="button" id="k-refresh" class="ghost">Actualizar</button></div>
+        <div class="knowledge-list-heading"><h2>4. Conceptos guardados</h2><button type="button" id="k-refresh" class="ghost">Actualizar</button></div>
         <div id="k-list" class="list"></div>
       </section>
     </main>
