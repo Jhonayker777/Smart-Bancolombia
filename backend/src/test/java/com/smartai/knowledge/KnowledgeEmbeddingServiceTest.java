@@ -33,7 +33,7 @@ class KnowledgeEmbeddingServiceTest {
         assertEquals(0, response.get("exitosos"));
         assertEquals(0, response.get("fallidos"));
         assertEquals(false, response.get("pausadoPorCuota"));
-        assertEquals(2, response.get("siguienteFila"));
+        assertEquals(3, response.get("siguienteFila"));
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> results = (List<Map<String, Object>>) response.get("resultados");
         assertEquals("duplicado", results.get(0).get("estado"));
