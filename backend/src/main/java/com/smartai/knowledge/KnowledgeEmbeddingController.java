@@ -89,8 +89,15 @@ public class KnowledgeEmbeddingController {
 
     @GetMapping("/{id}/vector")
     public Map<String, Object> vector(@AuthenticationPrincipal String principal, @PathVariable long id) {
-        requireSession(principal);
+        requireAdmin(principal);
         return service.vector(id);
+    }
+
+    @GetMapping("/permisos")
+    public Map<String, Object> permissions(@AuthenticationPrincipal String principal) {
+        requireSession(principal);
+        String role = db.queryForObject("SELECT rol FROM usuarios WHERE id = ?", String.class, Long.parseLong(principal));
+        return Map.of("administrador", "ADMIN".equals(role));
     }
 
     @DeleteMapping("/{id}")

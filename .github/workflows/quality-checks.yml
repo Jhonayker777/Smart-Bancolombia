@@ -1,0 +1,36 @@
+name: Quality checks
+
+on:
+  push:
+    branches:
+      - main
+      - feature/importacion-masiva-embeddings
+      - fix/critical-security-ai-guardrails
+  pull_request:
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Run backend tests
+        run: mvn -B -f backend/pom.xml test
+
+  frontend-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check frontend JavaScript syntax
+        run: node --check backend/src/main/resources/static/app.js

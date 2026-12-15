@@ -6,7 +6,7 @@ const pad = (n) => String(n).padStart(2, "0");
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const month = () => $("month").value;
 
-let token = "", IA = false, tokenExpiryTimer = null;
+let token = "", IA = false, IS_ADMIN = false, tokenExpiryTimer = null;
 try { token = sessionStorage.getItem("bsai_token") || ""; } catch {}
 
 // ---------- Cliente de la API ----------
@@ -49,6 +49,7 @@ function showApp(on) { $("auth").classList.toggle("hidden", on); $("app").classL
 function logout(reason = "") {
   setToken("");
   IA = false;
+  IS_ADMIN = false;
   showApp(false);
   if ($("a-msg")) {
     $("a-msg").textContent = reason;
@@ -67,12 +68,15 @@ const creds = () => ({ email: $("a-email").value.trim(), password: $("a-pass").v
 $("auth-form").onsubmit = (e) => { e.preventDefault(); login("/auth/login", creds()); };
 $("a-reg").onclick = () => login("/auth/registro", creds());
 $("a-demo").onclick = () => login("/auth/demo", {});
-$("logout").onclick = logout;
+$("logout").onclick = () => logout();
 
 async function start() {
   showApp(true);
   try {
     IA = (await api("/salud")).ia;
+    IS_ADMIN = (await api("/conocimientos/permisos")).administrador === true;
+    $("k-form").classList.toggle("hidden", !IS_ADMIN);
+    $("k-import-form").classList.toggle("hidden", !IS_ADMIN);
     $("connection-status").textContent = IA ? "IA activa" : "IA no configurada en el servidor";
     $("connection-status").className = "status " + (IA ? "on" : "off");
     $("prompt-input").disabled = $("send-btn").disabled = !IA;
@@ -290,8 +294,7 @@ async function loadKnowledge() {
         <p>${esc(item.contenido)}</p>
         <small>Actualizado: ${esc(item.actualizado || item.creado || "")}</small>
         <div class="act">
-          <button type="button" class="ghost" data-k-vector="${item.id}">Ver vector</button>
-          <button type="button" class="mini" data-k-delete="${item.id}" title="Eliminar de la biblioteca global">Eliminar</button>
+          ${IS_ADMIN ? `<button type="button" class="ghost" data-k-vector="${item.id}">Ver vector</button><button type="button" class="mini" data-k-delete="${item.id}" title="Eliminar de la biblioteca global">Eliminar</button>` : `<small>Solo lectura</small>`}
         </div>
         <details id="k-vector-${item.id}" class="vector-details"><summary>Vector de 768 dimensiones</summary><pre id="k-vector-values-${item.id}">Pulsa “Ver vector” para cargar los valores.</pre></details>
       </article>`).join("") : `<p class="msg">La biblioteca está vacía. Agrega el primer concepto para generar su embedding.</p>`;
