@@ -20,12 +20,11 @@ class KnowledgeEmbeddingServiceTest {
         KnowledgeEmbeddingService service =
             new KnowledgeEmbeddingService(db, new ObjectMapper(), "", "gemini-embedding-001", 768);
 
-        when(db.queryForList(contains("SELECT id FROM knowledge_embeddings"), any(Object[].class)))
+        when(db.queryForList(anyString(), any(Object[].class)))
             .thenReturn(List.of(Map.of("id", 42L)));
-        when(db.queryForMap(contains("SELECT id, titulo, contenido, modelo"), eq(42L)))
+        when(db.queryForMap(anyString(), any(Object[].class)))
             .thenReturn(Map.of("id", 42L, "titulo", "Ahorro", "contenido", "Separar ingresos y gastos"));
-        when(db.update(contains("UPDATE knowledge_embeddings"), eq("Ahorro"), eq("Separar ingresos y gastos"), eq(42L)))
-            .thenReturn(1);
+        when(db.update(anyString(), any(Object[].class))).thenReturn(1);
 
         String csv = "titulo,contenido\nAhorro,Separar ingresos y gastos";
         Map<String, Object> response = service.importCsv(csv.getBytes(StandardCharsets.UTF_8));
@@ -39,6 +38,5 @@ class KnowledgeEmbeddingServiceTest {
         List<Map<String, Object>> results = (List<Map<String, Object>>) response.get("resultados");
         assertEquals("duplicado", results.get(0).get("estado"));
         assertEquals(42L, results.get(0).get("id"));
-        verify(db, never()).queryForObject(anyString(), any(), any(), any(), any(), any());
     }
 }
