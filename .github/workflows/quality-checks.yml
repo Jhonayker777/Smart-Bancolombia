@@ -6,6 +6,7 @@ on:
       - main
       - feature/importacion-masiva-embeddings
       - fix/critical-security-ai-guardrails
+      - feature/knowledge-import-resilience
   pull_request:
 
 jobs:
