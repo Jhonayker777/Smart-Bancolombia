@@ -1,9 +1,11 @@
 package com.smartai.knowledge;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Map;
@@ -31,6 +33,24 @@ public class KnowledgeEmbeddingController {
             throw new IllegalArgumentException("El contenido es obligatorio y admite máximo 12.000 caracteres.");
         }
         return ResponseEntity.status(HttpStatus.CREATED).body(service.save(title, content));
+    }
+
+    @PostMapping(value = "/importar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Map<String, Object>> importCsv(
+            @AuthenticationPrincipal String principal,
+            @RequestParam("archivo") MultipartFile file) throws Exception {
+        requireSession(principal);
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("Selecciona un archivo CSV.");
+        }
+        if (file.getSize() > 2 * 1024 * 1024) {
+            throw new IllegalArgumentException("El archivo no puede superar 2 MB.");
+        }
+        String filename = file.getOriginalFilename();
+        if (filename == null || !filename.toLowerCase().endsWith(".csv")) {
+            throw new IllegalArgumentException("El archivo debe tener extensión .csv.");
+        }
+        return ResponseEntity.ok(service.importCsv(file.getBytes()));
     }
 
     @GetMapping

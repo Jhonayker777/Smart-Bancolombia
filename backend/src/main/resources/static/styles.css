@@ -88,3 +88,8 @@ footer p{flex-basis:100%;color:var(--muted);font-size:.8rem}
 .knowledge-item p{white-space:pre-wrap;line-height:1.5;margin:.5rem 0}
 .vector-details{margin-top:.6rem;font-size:.82rem;color:var(--muted)}
 .vector-details pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;background:var(--bg);padding:.7rem;border-radius:6px;margin-top:.5rem;font-size:.72rem;color:var(--ink)}
+
+/* Resultados de importación CSV */
+.import-ok{color:var(--ok);font-weight:700;font-size:.82rem}
+.import-error{color:var(--bad);font-weight:700;font-size:.82rem}
+#k-import-form input[type=file]{flex:1;min-width:220px}
