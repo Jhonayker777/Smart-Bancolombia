@@ -1,6 +1,8 @@
 package com.smartai.knowledge;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -14,16 +16,18 @@ import java.util.Map;
 @RequestMapping("/api/conocimientos")
 public class KnowledgeEmbeddingController {
     private final KnowledgeEmbeddingService service;
+    private final JdbcTemplate db;
 
-    public KnowledgeEmbeddingController(KnowledgeEmbeddingService service) {
+    public KnowledgeEmbeddingController(KnowledgeEmbeddingService service, JdbcTemplate db) {
         this.service = service;
+        this.db = db;
     }
 
     // Todos los endpoints requieren sesión. La biblioteca es global y compartida.
     @PostMapping
     public ResponseEntity<?> save(@AuthenticationPrincipal String principal,
                                   @RequestBody Map<String, String> body) {
-        requireSession(principal);
+        requireAdmin(principal);
         String title = body.getOrDefault("titulo", "").trim();
         String content = body.getOrDefault("contenido", "").trim();
         if (title.isBlank() || title.length() > 160) {
@@ -39,7 +43,7 @@ public class KnowledgeEmbeddingController {
     public ResponseEntity<Map<String, Object>> importCsv(
             @AuthenticationPrincipal String principal,
             @RequestParam("archivo") MultipartFile file) throws Exception {
-        requireSession(principal);
+        requireAdmin(principal);
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Selecciona un archivo CSV.");
         }
@@ -91,9 +95,17 @@ public class KnowledgeEmbeddingController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@AuthenticationPrincipal String principal, @PathVariable long id) {
-        requireSession(principal);
+        requireAdmin(principal);
         service.delete(id);
         return ResponseEntity.noContent().build();
+    }
+
+    private void requireAdmin(String principal) {
+        requireSession(principal);
+        String role = db.queryForObject("SELECT rol FROM usuarios WHERE id = ?", String.class, Long.parseLong(principal));
+        if (!"ADMIN".equals(role)) {
+            throw new AccessDeniedException("Solo un administrador puede modificar la biblioteca global.");
+        }
     }
 
     private void requireSession(String principal) {
