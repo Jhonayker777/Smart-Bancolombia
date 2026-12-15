@@ -68,7 +68,7 @@ const creds = () => ({ email: $("a-email").value.trim(), password: $("a-pass").v
 $("auth-form").onsubmit = (e) => { e.preventDefault(); login("/auth/login", creds()); };
 $("a-reg").onclick = () => login("/auth/registro", creds());
 $("a-demo").onclick = () => login("/auth/demo", {});
-$("logout").onclick = logout;
+$("logout").onclick = () => logout();
 
 async function start() {
   showApp(true);
