@@ -6,7 +6,7 @@ const pad = (n) => String(n).padStart(2, "0");
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const month = () => $("month").value;
 
-let token = "", IA = false;
+let token = "", IA = false, tokenExpiryTimer = null;
 try { token = sessionStorage.getItem("bsai_token") || ""; } catch {}
 
 // ---------- Cliente de la API ----------
@@ -18,7 +18,7 @@ async function api(path, opt = {}) {
     headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) },
     body: opt.body ? JSON.stringify(opt.body) : undefined
   });
-  if (r.status === 401 && token) { logout(); throw new Error("Tu sesión expiró. Inicia sesión de nuevo."); }
+  if (r.status === 401 && token) { logout("Tu sesión expiró. Inicia sesión nuevamente."); throw new Error("Tu sesión expiró. Inicia sesión nuevamente."); }
   if (r.status === 204) return null;
   const d = (r.headers.get("content-type") || "").includes("json") ? await r.json() : await r.text();
   if (!r.ok) throw new Error(d.error || "Error " + r.status);
@@ -27,9 +27,34 @@ async function api(path, opt = {}) {
 function msg(text, err) { $("msg").textContent = text; $("msg").className = "msg" + (err ? " err" : ""); }
 
 // ---------- Sesión ----------
-function setToken(t) { token = t; try { t ? sessionStorage.setItem("bsai_token", t) : sessionStorage.removeItem("bsai_token"); } catch {} }
+function setToken(t) {
+  token = t || "";
+  if (tokenExpiryTimer) { clearTimeout(tokenExpiryTimer); tokenExpiryTimer = null; }
+  try { token ? sessionStorage.setItem("bsai_token", token) : sessionStorage.removeItem("bsai_token"); } catch {}
+  if (token) {
+    try {
+      const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+      const remaining = Number(payload.exp) * 1000 - Date.now();
+      if (!Number.isFinite(remaining) || remaining <= 0) {
+        logout("Tu sesión expiró. Inicia sesión nuevamente.");
+      } else {
+        tokenExpiryTimer = setTimeout(() => logout("Tu sesión expiró. Inicia sesión nuevamente."), Math.min(remaining, 2147483647));
+      }
+    } catch {
+      logout("No se pudo validar tu sesión. Inicia sesión nuevamente.");
+    }
+  }
+}
 function showApp(on) { $("auth").classList.toggle("hidden", on); $("app").classList.toggle("hidden", !on); }
-function logout() { setToken(""); showApp(false); }
+function logout(reason = "") {
+  setToken("");
+  IA = false;
+  showApp(false);
+  if ($("a-msg")) {
+    $("a-msg").textContent = reason;
+    $("a-msg").className = reason ? "msg err" : "msg";
+  }
+}
 
 async function login(path, body) {
   $("a-msg").textContent = "";
