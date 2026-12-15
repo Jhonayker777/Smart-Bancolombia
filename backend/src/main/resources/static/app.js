@@ -176,18 +176,31 @@ $("s-form").onsubmit = async (e) => {
 // ---------- Asistente IA ----------
 // Renderizador Markdown limitado y seguro: primero escapa HTML y luego aplica formato básico.
 function renderChatMarkdown(value) {
-  const source = String(value ?? "").replace(/\r\n?/g, "\n");
-  const safe = (s) => esc(s);
-  const inline = (s) => safe(s)
-    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-    .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>")
-    .replace(/`([^`\n]+)`/g, "<code>$1</code>");
-  const lines = source.split("\n");
-  const out = [];
-  let paragraph = [], listType = null;
+  const source = String(value ?? "").replace(/\\r\\n?/g, "\\n");
+  const inline = (text) => {
+    let html = esc(text);
+    const code = [];
+    html = html.replace(/`([^`\\n]+)`/g, (_, value) => {
+      const key = code.length;
+      code.push("<code>" + value + "</code>");
+      return "@@CODE" + key + "@@";
+    });
+    html = html
+      .replace(/\\*\\*(.+?)\\*\\*/g, "<strong>$1</strong>")
+      .replace(/(^|[\\s(])\\*([^*\\n]+)\\*(?=$|[\\s).,!?:;])/g, "$1<em>$2</em>")
+      .replace(/(^|[\\s(])_([^_\\n]+)_(?=$|[\\s).,!?:;])/g, "$1<em>$2</em>");
+    return html.replace(/@@CODE(\\d+)@@/g, (_, index) => code[Number(index)]);
+  };
 
+  const lines = source.split("\\n");
+  const out = [];
+  let paragraph = [];
+  let listType = null;
   const closeList = () => {
-    if (listType) { out.push(listType === "ol" ? "</ol>" : "</ul>"); listType = null; }
+    if (listType) {
+      out.push(listType === "ol" ? "</ol>" : "</ul>");
+      listType = null;
+    }
   };
   const flushParagraph = () => {
     if (paragraph.length) {
@@ -198,25 +211,35 @@ function renderChatMarkdown(value) {
 
   for (const line of lines) {
     const trimmed = line.trim();
-    if (!trimmed) { flushParagraph(); closeList(); continue; }
-    const heading = trimmed.match(/^(#{1,3})\s+(.+)$/);
-    const numbered = trimmed.match(/^\d+[.)]\s+(.+)$/);
-    const bullet = trimmed.match(/^[-•]\s+(.+)$/);
+    if (!trimmed) {
+      flushParagraph();
+      closeList();
+      continue;
+    }
+    const heading = trimmed.match(/^(#{1,3})\\s+(.+)$/);
+    const numbered = trimmed.match(/^\\d+[.)]\\s+(.+)$/);
+    const bullet = trimmed.match(/^[-•]\\s+(.+)$/);
     if (heading) {
-      flushParagraph(); closeList();
+      flushParagraph();
+      closeList();
       const level = Math.min(heading[1].length + 2, 4);
-      out.push(`<h${level}>${inline(heading[2])}</h${level}>`);
+      out.push("<h" + level + ">" + inline(heading[2]) + "</h" + level + ">");
     } else if (numbered || bullet) {
       flushParagraph();
       const wanted = numbered ? "ol" : "ul";
-      if (listType !== wanted) { closeList(); out.push(wanted === "ol" ? "<ol>" : "<ul>"); listType = wanted; }
+      if (listType !== wanted) {
+        closeList();
+        out.push(wanted === "ol" ? "<ol>" : "<ul>");
+        listType = wanted;
+      }
       out.push("<li>" + inline((numbered || bullet)[1]) + "</li>");
     } else {
       closeList();
       paragraph.push(trimmed);
     }
   }
-  flushParagraph(); closeList();
+  flushParagraph();
+  closeList();
   return out.join("");
 }
 
