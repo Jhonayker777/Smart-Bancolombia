@@ -107,7 +107,7 @@ public class KnowledgeEmbeddingService {
         int duplicates = 0;
         int failure = 0;
         boolean pausedByQuota = false;
-        int nextRow = data.size() + 1;
+        int nextRow = data.size() + 2;
 
         for (int i = 0; i < data.size(); i++) {
             List<String> row = data.get(i);
@@ -138,7 +138,7 @@ public class KnowledgeEmbeddingService {
             } catch (Exception ex) {
                 if (isQuotaExceeded(ex)) {
                     pausedByQuota = true;
-                    nextRow = i + 1;
+                    nextRow = rowNumber;
                     results.add(Map.of("fila", rowNumber, "titulo", title,
                         "estado", "pendiente", "mensaje",
                         "Se alcanzó el límite temporal de Gemini. Reanuda la importación desde esta fila."));
@@ -155,6 +155,7 @@ public class KnowledgeEmbeddingService {
         response.put("exitosos", success);
         response.put("duplicados", duplicates);
         response.put("fallidos", failure);
+        response.put("pendientes", data.size() - success - duplicates - failure);
         response.put("pausadoPorCuota", pausedByQuota);
         response.put("siguienteFila", nextRow);
         response.put("resultados", results);
