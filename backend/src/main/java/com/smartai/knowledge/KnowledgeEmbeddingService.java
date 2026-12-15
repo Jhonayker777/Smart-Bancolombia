@@ -59,6 +59,115 @@ public class KnowledgeEmbeddingService {
             """, id);
     }
 
+    /**
+     * Importa un CSV UTF-8 con encabezados titulo,contenido.
+     * Procesa secuencialmente un máximo de 100 registros para controlar el consumo de Gemini.
+     */
+    public Map<String, Object> importCsv(byte[] bytes) {
+        String csv = new String(bytes, StandardCharsets.UTF_8);
+        if (!csv.isEmpty() && csv.charAt(0) == '\uFEFF') csv = csv.substring(1);
+
+        List<List<String>> rows = parseCsv(csv);
+        if (rows.isEmpty()) throw new IllegalArgumentException("El CSV está vacío.");
+
+        List<String> headers = rows.get(0).stream()
+            .map(value -> value.trim().toLowerCase(Locale.ROOT)).toList();
+        int titleIndex = headers.indexOf("titulo");
+        int contentIndex = headers.indexOf("contenido");
+        if (titleIndex < 0 || contentIndex < 0) {
+            throw new IllegalArgumentException("El CSV debe incluir las columnas titulo y contenido.");
+        }
+
+        List<List<String>> data = rows.subList(1, rows.size()).stream()
+            .filter(row -> row.stream().anyMatch(value -> !value.isBlank())).toList();
+        if (data.isEmpty()) throw new IllegalArgumentException("El CSV no contiene registros para importar.");
+        if (data.size() > 100) {
+            throw new IllegalArgumentException("El archivo contiene " + data.size()
+                + " registros. El máximo permitido por importación es 100.");
+        }
+
+        List<Map<String, Object>> results = new ArrayList<>();
+        int success = 0;
+        int failure = 0;
+        for (int i = 0; i < data.size(); i++) {
+            List<String> row = data.get(i);
+            int rowNumber = i + 2;
+            String title = titleIndex < row.size() ? row.get(titleIndex).trim() : "";
+            String content = contentIndex < row.size() ? row.get(contentIndex).trim() : "";
+            try {
+                if (title.isBlank() || title.length() > 160) {
+                    throw new IllegalArgumentException("El título es obligatorio y admite máximo 160 caracteres.");
+                }
+                if (content.isBlank() || content.length() > 12000) {
+                    throw new IllegalArgumentException("El contenido es obligatorio y admite máximo 12.000 caracteres.");
+                }
+                Map<String, Object> saved = save(title, content);
+                results.add(Map.of("fila", rowNumber, "titulo", title,
+                    "estado", "importado", "id", saved.get("id")));
+                success++;
+            } catch (Exception ex) {
+                results.add(Map.of("fila", rowNumber, "titulo", title,
+                    "estado", "error", "mensaje", safeMessage(ex)));
+                failure++;
+            }
+        }
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("total", data.size());
+        response.put("exitosos", success);
+        response.put("fallidos", failure);
+        response.put("resultados", results);
+        return response;
+    }
+
+    private List<List<String>> parseCsv(String csv) {
+        List<List<String>> rows = new ArrayList<>();
+        List<String> row = new ArrayList<>();
+        StringBuilder field = new StringBuilder();
+        boolean quoted = false;
+
+        for (int i = 0; i < csv.length(); i++) {
+            char c = csv.charAt(i);
+            if (quoted) {
+                if (c == '"') {
+                    if (i + 1 < csv.length() && csv.charAt(i + 1) == '"') {
+                        field.append('"');
+                        i++;
+                    } else {
+                        quoted = false;
+                    }
+                } else {
+                    field.append(c);
+                }
+            } else if (c == '"' && field.length() == 0) {
+                quoted = true;
+            } else if (c == ',') {
+                row.add(field.toString());
+                field.setLength(0);
+            } else if (c == '\n' || c == '\r') {
+                row.add(field.toString());
+                field.setLength(0);
+                if (row.stream().anyMatch(value -> !value.isBlank())) rows.add(new ArrayList<>(row));
+                row.clear();
+                if (c == '\r' && i + 1 < csv.length() && csv.charAt(i + 1) == '\n') i++;
+            } else {
+                field.append(c);
+            }
+        }
+        if (quoted) throw new IllegalArgumentException("El CSV contiene un campo con comillas sin cerrar.");
+        if (field.length() > 0 || !row.isEmpty()) {
+            row.add(field.toString());
+            if (row.stream().anyMatch(value -> !value.isBlank())) rows.add(row);
+        }
+        return rows;
+    }
+
+    private String safeMessage(Exception ex) {
+        String message = ex.getMessage();
+        if (message == null || message.isBlank()) return "No fue posible procesar este registro.";
+        return message.length() > 300 ? message.substring(0, 300) : message;
+    }
+
     public List<Map<String, Object>> search(String query, int limit) {
         String vector = embed(query, "RETRIEVAL_QUERY");
         return db.queryForList("""
